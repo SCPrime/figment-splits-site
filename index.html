@@ -1,4 +1,16 @@
-<!DOCTYPE html>
+# Build a thoroughly fixed HTML (v5) that:
+# - Ensures fee breakdown tables always populate (investor rows + totals)
+# - Correctly signs fees (investors pay, founders receive)
+# - Adds a complete Founders Audit section with reconciliations
+# - Makes all chart modes work for all data sources (current / latest / all), even with a single snapshot
+# - Labels axes on every chart and handles percent vs money scales
+# - Keeps the Edge/iOS auto-seed and auto-calc behavior
+# - Provides as two files: a versioned file and index.html for straight GitHub Pages deployment
+
+v5_path = "/mnt/data/Founders_Fund_Splits_v2m_edge_hist_v5.html"
+index_path = "/mnt/data/index.html"
+
+html = r"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
@@ -41,7 +53,9 @@ th{color:#b6c2d1;font-weight:600;text-align:left;white-space:nowrap}
 canvas{background:#0c121a;border:1px solid #1e2a3d;border-radius:8px;max-width:100%}
 .legend{display:flex;gap:12px;flex-wrap:wrap;margin:8px 0;color:#cbd5e1;font-size:12px}
 .lg{display:inline-flex;align-items:center;gap:6px}.sw{width:14px;height:2px;background:#cbd5e1;display:inline-block}
-@media (max-width:720px){.title h1{font-size:22px}table{min-width:720px;font-size:13px}.grid{grid-template-columns:repeat(6,1fr)}}
+.code{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace}
+.kv{display:grid;grid-template-columns:220px 1fr;gap:6px 12px}
+@media (max-width:720px){.title h1{font-size:22px}table{min-width:720px;font-size:13px}.grid{grid-template-columns:repeat(6,1fr)}.kv{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -211,14 +225,14 @@ canvas{background:#0c121a;border:1px solid #1e2a3d;border-radius:8px;max-width:1
   </div><!-- /chartsTab -->
 
   <div id="auditTab" class="tab">
-    <div class="panel"><h2>Founders Audit — Composition & Math</h2><div id="auditFounders" class="small"></div></div>
+    <div class="panel"><h2>Founders Audit — Composition & Math</h2><div id="auditFounders" class="small kv"></div></div>
   </div><!-- /auditTab -->
 </div><!-- /wrap -->
 
 <script>
 let selectedRow=null,viewMode='week';
 const LS_KEY_MAX='figment_max_founder_fee_accum_v2m_edge';
-const LS_KEY_HIST='figment_history_v4';
+const LS_KEY_HIST='figment_history_v5';
 const LS_KEY_AUTOSAVE='figment_autosave_on';
 function $(id){return document.getElementById(id)}
 const money=x=>'$'+Number(x).toLocaleString(undefined,{maximumFractionDigits:2});
@@ -246,28 +260,395 @@ function historyLoad(){try{return JSON.parse(localStorage.getItem(LS_KEY_HIST)||
 function historySave(arr){try{localStorage.setItem(LS_KEY_HIST,JSON.stringify(arr))}catch(e){}}
 function setAutoSave(on){localStorage.setItem(LS_KEY_AUTOSAVE,on?'1':'0');$('autoSaveChk').checked=!!on;$('autoSaveOn').classList.toggle('active',on);$('autoSaveOff').classList.toggle('active',!on)}
 function initAutoSaveToggle(){const on=(localStorage.getItem(LS_KEY_AUTOSAVE)||'1')==='1';setAutoSave(on);$('autoSaveChk').checked=on;$('autoSaveChk').addEventListener('change',e=>setAutoSave(e.target.checked))}
-function snapshotFromCurrent(label,isAuto=false){const inputs=getInputs();const out=compute(true);const invs=(out.invList||[]).map((x,i)=>{const invested=x.startCap+x.contribInWin;const feeMgmt=(out.baseI_each[i]>0?out.feeFromI_each[i]:0);const feeEntry=(x.entryFeeIn||0);const feeTotal=feeMgmt+feeEntry;return{name:x.name,start:x.startCap,contrib:x.contribInWin,invested:invested,dd:x.dd,tw:(out.totalDD>0?x.dd/out.totalDD:0),base:out.baseI_each[i],feePaidMgmt:feeMgmt,feePaidEntry:feeEntry,feePaidTotal:feeTotal,moon:x.moon||0,net:out.netI_each[i],end:out.endI_each[i]}});return{id:Date.now().toString(36),ts:nowISO(),label:label||(isAuto?'Auto — '+new Date().toLocaleString():'Snapshot — '+new Date().toLocaleString()),view:viewMode,inputs:inputs,results:{founders:{start:out.f.startCap,contrib:(out.f.contribInWin||0),dd:out.f.dd,tw:(out.totalDD?out.f.dd/out.totalDD:0),base:out.baseF,feeRecvMgmt:out.feeFromI_total,feeRecvEntry:out.entryFeesInTotal||0,moon:out.moonF,draws:out.drawTotal,net:out.netF,end:out.endF},investors:invs,totals:{start:out.totalStartCap,contrib:out.totalContribWin,dd:out.totalDD,base:out.baseF+out.baseI_each.reduce((s,x)=>s+x,0),feeMgmt:out.feeFromI_total,feeEntry:out.entryFeesInTotal||0,moon:out.moonbagReal,draw:out.drawTotal,net:out.netF+out.netI_each.reduce((s,x)=>s+x,0),end:out.endSum}}}}
+function snapshotFromCurrent(label,isAuto=false){const inputs=getInputs();const out=compute(true);const invs=(out.invSummary||[]).map(r=>({name:r.name,start:r.startCap,contrib:r.contribInWin,invested:r.invested,dd:r.dd,tw:r.tw,base:r.base,feePaidMgmt:r.feeMgmt,feePaidEntry:r.entryFeeIn+r.entryFeePre,feePaidTotal:r.feeMgmt+r.entryFeeIn+r.entryFeePre,moon:r.moon||0,net:r.net,end:r.end}));return{id:Date.now().toString(36),ts:nowISO(),label:label||(isAuto?'Auto — '+new Date().toLocaleString():'Snapshot — '+new Date().toLocaleString()),view:viewMode,inputs:inputs,results:{founders:{start:out.f.startCap,contrib:(out.f.contribInWin||0),dd:out.f.dd,tw:(out.totalDD?out.f.dd/out.totalDD:0),base:out.baseF,feeRecvMgmt:out.feeFromI_total,feeRecvEntry:out.entryFeesInTotal+out.entryFeesPreTotal,moon:out.moonF,draws:out.drawTotal,net:out.netF,end:out.endF},investors:invs,totals:{start:out.totalStartCap,contrib:out.totalContribWin,dd:out.totalDD,base:out.baseF+out.baseI_each.reduce((s,x)=>s+x,0),feeMgmt:out.feeFromI_total,feeEntry:out.entryFeesInTotal+out.entryFeesPreTotal,moon:out.moonbagReal,draw:out.drawTotal,net:out.netF+out.netI_each.reduce((s,x)=>s+x,0),end:out.endSum}}}}
 function renderHistory(){const body=$('histBody');body.innerHTML='';const arr=historyLoad();arr.forEach(s=>{const la=(s.results.investors||[]).find(x=>x.name.toLowerCase()==='laura');const da=(s.results.investors||[]).find(x=>x.name.toLowerCase()==='damon');body.insertAdjacentHTML('beforeend',`<tr><td>${new Date(s.ts).toLocaleString()}</td><td>${s.label||''}</td><td>${s.inputs.winStart} → ${s.inputs.winEnd}</td><td class="right">${money(s.results.totals.end)}</td><td class="right">${money(s.results.founders.end)}</td><td class="right">${money(la?la.end:0)}</td><td class="right">${money(da?da.end:0)}</td><td><button class="btn" onclick="restoreSnapshot('${s.id}')">Restore</button><button class="btn" onclick="deleteSnapshot('${s.id}')">Delete</button></td></tr>`)});}
 function exportHistory(){const arr=historyLoad();const blob=new Blob([JSON.stringify(arr,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='figment_history.json';a.click();URL.revokeObjectURL(url)}
 function importHistory(input){const file=input.files[0];if(!file)return;const reader=new FileReader();reader.onload=e=>{try{const arr=JSON.parse(e.target.result);if(!Array.isArray(arr))throw new Error('Invalid format');historySave(arr);renderHistory();alert('History imported.')}catch(err){alert('Import failed: '+err.message)}};reader.readAsText(file)}
 function gatherFounders(start,end){const rows=[...document.querySelectorAll('#founderBody tr')];let startCap=0,contribInWin=0,dd=0;for(const r of rows){const d=r.querySelector('td:nth-child(1) input').value;const a=num(r.querySelector('td:nth-child(2) input').value);if(a<=0||!d)continue;if(d<=start)startCap+=a;const inWin=d<start?start:d;if(inWin<=end){const days=daysBetweenInclusive(inWin,end);dd+=a*days;if(d>start&&d<=end)contribInWin+=a;}}return{startCap,contribInWin,dd}}
 function classifyRows(start,end){const feeReduceGlobal=$('feeReducesInvestor').value;const entryFee=num($('entryFeePct').value)/100.0;const rows=[...document.querySelectorAll('#invBody tr')];let lines=[];for(const r of rows){const name=r.querySelector('td:nth-child(1) input').value.trim()||'Investor';const d=r.querySelector('td:nth-child(2) input').value;let g=num(r.querySelector('td:nth-child(3) input').value);if(g<=0||!d)continue;const sel=r.querySelector('td:nth-child(4) select').value;const mode=(sel==='default')?feeReduceGlobal:sel;const net=(mode==='yes')?g*(1-entryFee):g;let status=(d<=start)?'Pre‑start → Start‑of‑window':((d>start&&d<=end)?'In‑window → Contribs in window':'Post‑end → ignored');lines.push(`${name} — $${g.toFixed(2)} on ${d} → ${status} — net counted: $${net.toFixed(2)}; entry fee routed to founders: $${(g*entryFee).toFixed(2)}`);}return lines.join('<br/>')}
-function compute(dry=false){const start=$('winStart').value;const end=$('winEnd').value||(new Date()).toISOString().slice(0,10);$('winEnd').value=end;const totalDays=daysBetweenInclusive(start,end);const mgmtFee=num($('mgmtFeePct').value)/100.0;const entryFee=num($('entryFeePct').value)/100.0;const feeReduceGlobal=$('feeReducesInvestor').value;const moonbagFounderPct=num($('moonbagFounderPct').value)/100.0;const moonbagReal=num($('moonbagReal').value);const moonbagUnreal=num($('moonbagUnreal').value);const includeUnreal=($('includeUnreal').value==='yes');const founderCount=Math.max(1,parseInt(num($('founderCount').value)));const drawPer=num($('drawPerFounder').value);const drawTotal=founderCount*drawPer;const domLead=num($('domLeadPct').value)/100.0;let f=gatherFounders(start,end);const maxLedger=(viewMode==='max')?loadMax():0;if(maxLedger>0){f.startCap+=maxLedger;f.dd+=maxLedger*totalDays}const invRows=[...document.querySelectorAll('#invBody tr')];let invMap=new Map(),invDDsum=0,entryFees_thisWin=0,entryFees_pre=0;for(const r of invRows){const name=r.querySelector('td:nth-child(1) input').value.trim()||'Investor';const d=r.querySelector('td:nth-child(2) input').value;let g=num(r.querySelector('td:nth-child(3) input').value);if(g<=0||!d)continue;const sel=r.querySelector('td:nth-child(4) select').value;const mode=(sel==='default')?feeReduceGlobal:sel;const net=(mode==='yes')?g*(1-entryFee):g;const feeAmt=g*entryFee;if(!invMap.has(name))invMap.set(name,{name,startCap:0,contribInWin:0,dd:0,preStart:0,entryFeePre:0,entryFeeIn:0});const rec=invMap.get(name);if(d<=start){rec.startCap+=net;rec.preStart+=net;rec.entryFeePre+=feeAmt;entryFees_pre+=feeAmt}const inWin=d<start?start:d;if(inWin<=end){const days=daysBetweenInclusive(inWin,end);rec.dd+=net*days;invDDsum+=net*days;if(d>start&&d<=end)rec.contribInWin+=net;f.dd+=feeAmt*days;if(d<=start)f.startCap+=feeAmt;if(d>start&&d<=end){f.contribInWin=(f.contribInWin||0)+feeAmt;rec.entryFeeIn+=feeAmt;entryFees_thisWin+=feeAmt}}invMap.set(name,rec)}const totalDD=f.dd+invDDsum;const shareF=totalDD>0?f.dd/totalDD:0;const invListTmp=[];invMap.forEach(v=>invListTmp.push(v));const invStartSum=invListTmp.reduce((s,x)=>s+x.startCap,0);const invContribSum=invListTmp.reduce((s,x)=>s+x.contribInWin,0);const totalStartCap=f.startCap+invStartSum;const totalContribWin=(f.contribInWin||0)+invContribSum;const walletSize=num($('walletSize').value);const minWallet=totalStartCap+totalContribWin-(drawTotal)+(moonbagReal)+(includeUnreal?moonbagUnreal:0);let profitCore=0;if(walletSize>0){profitCore=walletSize-totalStartCap-totalContribWin+drawTotal-moonbagReal-(includeUnreal?moonbagUnreal:0)}else{profitCore=num($('realizedProfit').value)}const baseF=profitCore*shareF;const invList=[];invMap.forEach(v=>invList.push(v));const baseI_each=invList.map(x=>profitCore*(totalDD>0?x.dd/totalDD:0));const feeFromI_each=baseI_each.map(x=>x>0?x*mgmtFee:0);const feeFromI_total=feeFromI_each.reduce((s,x)=>s+x,0);const moonF=moonbagReal*moonbagFounderPct;const moonI_total=moonbagReal-moonF;const moonI_each=invList.map(x=>invDDsum>0?moonI_total*(x.dd/invDDsum):0);const netF=baseF+feeFromI_total+moonF-(drawTotal);const netI_each=invList.map((x,i)=>(baseI_each[i]-feeFromI_each[i])+moonI_each[i]);const endF=f.startCap+(f.contribInWin||0)+netF;const endI_each=invList.map((x,i)=>x.startCap+x.contribInWin+netI_each[i]);const endSum=endF+endI_each.reduce((s,x)=>s+x,0);const maxInvEnd=endI_each.length?Math.max(...endI_each):0;const reqF=maxInvEnd*(1+domLead);let domState='warn',domMsg='';if(endF>=reqF){domState='good';domMsg='Dominance OK'}else if(((f.startCap+(f.contribInWin||0)+baseF+feeFromI_total+moonF))>=reqF){domState='warn';domMsg='Reduce draw to maintain dominance.'}else{domState='bad';domMsg='Increase profit or reduce draws; founders below largest investor.'}return{start,end,totalDays,f,invList,invDDsum,totalDD,shareF,totalStartCap,totalContribWin,profitCore,moonbagReal,moonbagUnreal,includeUnreal,moonF,baseF,baseI_each,feeFromI_each,feeFromI_total,moonI_total,moonI_each,netF,netI_each,endF,endI_each,endSum,domState,domMsg,reqF,maxInvEnd,drawTotal,feesToFounders_total:entryFees_thisWin+feeFromI_total,entryFeesPreTotal:entryFees_pre,entryFeesInTotal:entryFees_thisWin,minWallet,walletSize,mgmtFee}}
-function recalc(){const start=$('winStart').value;const end=$('winEnd').value||(new Date()).toISOString().slice(0,10);$('winEnd').value=end;if(!start||!end)return alert('Set allocation window dates.');const out=compute(false);$('minWallet').textContent=money(out.minWallet);$('unrealTerm').textContent=(out.includeUnreal?' + Unrealized':'');$('consistencyBox').style.display=(out.walletSize>0&&out.walletSize<out.minWallet)?'block':'none';const k=$('kpis');k.innerHTML='';const pill=(l,v)=>`<span class="pill"><b>${l}:</b> ${money(v)}</span>`;const investorsNet=out.netI_each.reduce((s,x)=>s+x,0);k.innerHTML=pill('Investors net profit (after fee)',investorsNet)+pill('Mgmt fees (20%) → Founders',out.feeFromI_total)+pill('Entry fees (10%) → Founders',out.entryFeesInTotal+out.entryFeesPreTotal)+pill('Founders net (after fees & draws)',out.netF)+pill('Moonbag realized (total)',out.moonbagReal)+pill('Computed end pool',out.endSum);$('auditBody').innerHTML=classifyRows(start,end);const tb=$('allocBody');tb.innerHTML='';const row=(n,sc,cw,dd,twp,bp,fee,moon,draw,net,endv)=>`<tr><td>${n}</td><td class="right">${money(sc)}</td><td class="right">${money(cw)}</td><td class="right">${money(dd)}</td><td class="right">${twp}</td><td class="right">${money(bp)}</td><td class="right">${money(fee)}</td><td class="right">${money(moon)}</td><td class="right">${money(draw)}</td><td class="right">${money(net)}</td><td class="right">${money(endv)}</td></tr>`;const twF=(out.totalDD>0)?pctText(out.f.dd/out.totalDD):'0.00%';const foundersHTML=`<div class="namecell"><span>Founders</span><span class="badge">Start‑of‑window: ${money(out.f.startCap)}</span></div>`;tb.insertAdjacentHTML('beforeend',row(foundersHTML,out.f.startCap,(out.f.contribInWin||0),out.f.dd,twF,out.baseF,out.feeFromI_total,out.moonF,out.drawTotal,out.netF,out.endF));const invIndexByName=new Map();out.invList.forEach((x,i)=>invIndexByName.set(x.name.toLowerCase(),i));function insertInvestorRow(name){const key=name.toLowerCase();if(invIndexByName.has(key)){const i=invIndexByName.get(key),x=out.invList[i];const twp=(out.totalDD>0)?pctText(x.dd/out.totalDD):'0.00%';const fee=(out.baseI_each[i]>0)?(-out.feeFromI_each[i]):0;const nameHtml=`<div class="namecell"><span>${x.name}</span><span class="badge">Start‑of‑window: ${money(x.startCap)}</span></div>`;tb.insertAdjacentHTML('beforeend',row(nameHtml,x.startCap,x.contribInWin,x.dd,twp,out.baseI_each[i],fee,out.moonI_each[i],0,out.netI_each[i],out.endI_each[i]));}else{const nameHtml=`<div class="namecell"><span>${name}</span><span class="badge">Start‑of‑window: $0.00</span></div>`;tb.insertAdjacentHTML('beforeend',row(nameHtml,0,0,0,'0.00%',0,0,0,0,0,0))}}insertInvestorRow('Laura');insertInvestorRow('Damon');out.invList.forEach((x,i)=>{const lname=x.name.toLowerCase();if(lname==='laura'||lname==='damon')return;const twp=(out.totalDD>0)?pctText(x.dd/out.totalDD):'0.00%';const fee=(out.baseI_each[i]>0)?(-out.feeFromI_each[i]):0;const nameHtml=`<div class="namecell"><span>${x.name}</span><span class="badge">Start‑of‑window: ${money(x.startCap)}</span></div>`;tb.insertAdjacentHTML('beforeend',row(nameHtml,x.startCap,x.contribInWin,x.dd,twp,out.baseI_each[i],fee,out.moonI_each[i],0,out.netI_each[i],out.endI_each[i]))});$('tStart').textContent=money(out.totalStartCap);$('tContrib').textContent=money(out.totalContribWin);$('tDD').textContent=money(out.totalDD);$('tTW').textContent='100%';$('tBase').textContent=money(out.baseF+out.baseI_each.reduce((s,x)=>s+x,0));$('tFee').textContent=money(out.feeFromI_total);$('tMoon').textContent=money(out.moonbagReal);$('tDraw').textContent=money(out.drawTotal);$('tNet').textContent=money(out.netF+out.netI_each.reduce((s,x)=>s+x,0));$('tEnd').textContent=money(out.endSum);$('domNote').innerHTML=`<b>Dominance:</b> Founders end = ${money(out.endF)}; Max investor end = ${money(out.maxInvEnd)}; Required founders ≥ ${money(out.reqF)} — ${out.domMsg}`;const autosave=(localStorage.getItem(LS_KEY_AUTOSAVE)||'1')==='1';if(autosave){const snap=snapshotFromCurrent('',true);const arr=historyLoad();const last=arr[0];const curKey=JSON.stringify({inputs:snap.inputs,view:snap.view});const lastKey=last?JSON.stringify({inputs:last.inputs,view:last.view}):'';if(curKey!==lastKey){arr.unshift(snap);while(arr.length>200)arr.pop();historySave(arr);renderHistory()}}$('calcTime').textContent='Last calc: '+(new Date()).toLocaleTimeString()}
+function compute(dry=false){
+  const start=$('winStart').value;
+  const end=$('winEnd').value||(new Date()).toISOString().slice(0,10);
+  $('winEnd').value=end;
+  const totalDays=daysBetweenInclusive(start,end);
+
+  const mgmtFee=num($('mgmtFeePct').value)/100.0;
+  const entryFee=num($('entryFeePct').value)/100.0;
+  const feeReduceGlobal=$('feeReducesInvestor').value;
+  const moonbagFounderPct=num($('moonbagFounderPct').value)/100.0;
+  const moonbagReal=num($('moonbagReal').value);
+  const moonbagUnreal=num($('moonbagUnreal').value);
+  const includeUnreal=($('includeUnreal').value==='yes');
+  const founderCount=Math.max(1,parseInt(num($('founderCount').value)));
+  const drawPer=num($('drawPerFounder').value);
+  const drawTotal=founderCount*drawPer;
+  const domLead=num($('domLeadPct').value)/100.0;
+
+  // Founders baseline
+  let f=gatherFounders(start,end);
+  const maxLedger=(viewMode==='max')?loadMax():0;
+  if(maxLedger>0){f.startCap+=maxLedger;f.dd+=maxLedger*totalDays}
+
+  // Investors + entry fee routing
+  const invRows=[...document.querySelectorAll('#invBody tr')];
+  let invMap=new Map(),invDDsum=0,entryFees_thisWin=0,entryFees_pre=0;
+  for(const r of invRows){
+    const name=r.querySelector('td:nth-child(1) input').value.trim()||'Investor';
+    const d=r.querySelector('td:nth-child(2) input').value;
+    let g=num(r.querySelector('td:nth-child(3) input').value);
+    if(g<=0||!d)continue;
+    const sel=r.querySelector('td:nth-child(4) select').value;
+    const mode=(sel==='default')?feeReduceGlobal:sel;
+    const net=(mode==='yes')?g*(1-entryFee):g;
+    const feeAmt=g*entryFee;
+
+    if(!invMap.has(name))invMap.set(name,{name,startCap:0,contribInWin:0,dd:0,preStart:0,entryFeePre:0,entryFeeIn:0});
+    const rec=invMap.get(name);
+
+    if(d<=start){rec.startCap+=net;rec.preStart+=net;rec.entryFeePre+=feeAmt;entryFees_pre+=feeAmt;}
+    const inWin=d<start?start:d;
+    if(inWin<=end){
+      const days=daysBetweenInclusive(inWin,end);
+      rec.dd+=net*days; invDDsum+=net*days;
+      if(d>start&&d<=end)rec.contribInWin+=net;
+
+      // Founders get dollar-days and capital credit for entry fees
+      f.dd+=feeAmt*days;
+      if(d<=start)f.startCap+=feeAmt;
+      if(d>start&&d<=end){f.contribInWin=(f.contribInWin||0)+feeAmt;rec.entryFeeIn+=feeAmt;entryFees_thisWin+=feeAmt;}
+    }
+    invMap.set(name,rec);
+  }
+
+  // Dollar-days and shares
+  const totalDD=f.dd+invDDsum;
+  const shareF=totalDD>0?f.dd/totalDD:0;
+
+  // Totals for identity
+  const invList=[]; invMap.forEach(v=>invList.push(v));
+  const invStartSum=invList.reduce((s,x)=>s+x.startCap,0);
+  const invContribSum=invList.reduce((s,x)=>s+x.contribInWin,0);
+  const totalStartCap=f.startCap+invStartSum;
+  const totalContribWin=(f.contribInWin||0)+invContribSum;
+
+  // Wallet identity -> base profit amount we must allocate
+  const walletSize=num($('walletSize').value);
+  const minWallet=totalStartCap+totalContribWin-(drawTotal)+(moonbagReal)+(includeUnreal?moonbagUnreal:0);
+  let profitCore=0;
+  if(walletSize>0){profitCore=walletSize-totalStartCap-totalContribWin+drawTotal-moonbagReal-(includeUnreal?moonbagUnreal:0);}
+  else{profitCore=num($('realizedProfit').value);}
+
+  // Base profit allocations by time-weighted share
+  const baseF=profitCore*shareF;
+  const baseI_each=invList.map(x=>profitCore*(totalDD>0?x.dd/totalDD:0));
+
+  // Management fee on investor base profits > 0
+  const feeFromI_each=baseI_each.map(x=>x>0?x*mgmtFee:0);
+  const feeFromI_total=feeFromI_each.reduce((s,x)=>s+x,0);
+
+  // Moonbag realized split
+  const moonF=moonbagReal*moonbagFounderPct;
+  const moonI_total=moonbagReal-moonF;
+  const moonI_each=invList.map(x=>invDDsum>0?moonI_total*(x.dd/invDDsum):0);
+
+  // Net profits (after fees)
+  const netF=baseF+feeFromI_total+moonF-(drawTotal);
+  const netI_each=invList.map((x,i)=>(baseI_each[i]-feeFromI_each[i])+moonI_each[i]);
+
+  // End capitals
+  const endF=f.startCap+(f.contribInWin||0)+netF;
+  const endI_each=invList.map((x,i)=>x.startCap+x.contribInWin+netI_each[i]);
+  const endSum=endF+endI_each.reduce((s,x)=>s+x,0);
+
+  // Dominance
+  const maxInvEnd=endI_each.length?Math.max(...endI_each):0;
+  const reqF=maxInvEnd*(1+domLead);
+  let domState='warn',domMsg='';
+  if(endF>=reqF){domState='good';domMsg='Dominance OK';}
+  else if(((f.startCap+(f.contribInWin||0)+baseF+feeFromI_total+moonF))>=reqF){domState='warn';domMsg='Reduce draw to maintain dominance.';}
+  else{domState='bad';domMsg='Increase profit or reduce draws; founders below largest investor.';}
+
+  // Summaries per investor for tables/charts
+  const invSummary = invList.map((x,i)=>{
+    const invested = x.startCap + x.contribInWin;
+    const tw = (totalDD>0)?(x.dd/totalDD):0;
+    return {
+      name:x.name,
+      startCap:x.startCap,
+      contribInWin:x.contribInWin,
+      invested:invested,
+      dd:x.dd,
+      tw:tw,
+      base:baseI_each[i],
+      feeMgmt:feeFromI_each[i],
+      entryFeePre:x.entryFeePre||0,
+      entryFeeIn:x.entryFeeIn||0,
+      moon:moonI_each[i],
+      net:netI_each[i],
+      end:endI_each[i]
+    };
+  });
+
+  // Founders audit detail
+  const foundersAudit = {
+    start_window_capital: f.startCap,
+    contrib_in_window: (f.contribInWin||0),
+    entry_fees_pre_total: entryFees_pre,
+    entry_fees_in_total: entryFees_thisWin,
+    mgmt_fees_received: feeFromI_total,
+    moonbag_received: moonF,
+    draws: drawTotal,
+    base_share: baseF,
+    end_calculated: endF,
+    identity_min_wallet: minWallet
+  };
+
+  return {
+    start,end,totalDays,
+    f,invList,invSummary,invDDsum,totalDD,shareF,
+    totalStartCap,totalContribWin,profitCore,
+    moonbagReal,moonbagUnreal,includeUnreal,
+    moonF,moonI_each,
+    baseF,baseI_each,feeFromI_each,feeFromI_total,
+    netF,netI_each,endF,endI_each,endSum,
+    domState,domMsg,reqF,maxInvEnd,drawTotal,
+    feesToFounders_total:entryFees_thisWin+feeFromI_total,
+    entryFeesPreTotal:entryFees_pre,entryFeesInTotal:entryFees_thisWin,
+    minWallet,walletSize,mgmtFee,foundersAudit
+  };
+}
+
+function recalc(){
+  const start=$('winStart').value;
+  const end=$('winEnd').value||(new Date()).toISOString().slice(0,10);
+  $('winEnd').value=end;
+  if(!start||!end) return alert('Set allocation window dates.');
+  const out=compute(false);
+
+  // Consistency warning
+  $('minWallet').textContent=money(out.minWallet);
+  $('unrealTerm').textContent=(out.includeUnreal?' + Unrealized':'');
+  $('consistencyBox').style.display=(out.walletSize>0 && out.walletSize<out.minWallet)?'block':'none';
+
+  // KPIs
+  const k=$('kpis'); k.innerHTML='';
+  const pill=(l,v)=>`<span class="pill"><b>${l}:</b> ${money(v)}</span>`;
+  const investorsNet=out.netI_each.reduce((s,x)=>s+x,0);
+  k.innerHTML = pill('Investors net profit (after fee)',investorsNet)
+              + pill('Mgmt fees (20%) → Founders',out.feeFromI_total)
+              + pill('Entry fees (10%) → Founders',out.entryFeesInTotal + out.entryFeesPreTotal)
+              + pill('Founders net (after fees & draws)',out.netF)
+              + pill('Moonbag realized (total)',out.moonbagReal)
+              + pill('Computed end pool',out.endSum);
+
+  // Audit panel (rows classification)
+  $('auditBody').innerHTML=classifyRows(start,end);
+
+  // Results table
+  const tb=$('allocBody'); tb.innerHTML='';
+  const row=(n,sc,cw,dd,twp,bp,fee,moon,draw,net,endv)=>`<tr><td>${n}</td><td class="right">${money(sc)}</td><td class="right">${money(cw)}</td><td class="right">${money(dd)}</td><td class="right">${twp}</td><td class="right">${money(bp)}</td><td class="right">${money(fee)}</td><td class="right">${money(moon)}</td><td class="right">${money(draw)}</td><td class="right">${money(net)}</td><td class="right">${money(endv)}</td></tr>`;
+
+  // Founders row — fees shown as positive (received)
+  const twF=(out.totalDD>0)?pctText(out.f.dd/out.totalDD):'0.00%';
+  const foundersHTML=`<div class="namecell"><span>Founders</span><span class="badge">Start‑of‑window: ${money(out.f.startCap)}</span></div>`;
+  tb.insertAdjacentHTML('beforeend', row(foundersHTML, out.f.startCap, (out.f.contribInWin||0), out.f.dd, twF, out.baseF, out.feeFromI_total, out.moonF, out.drawTotal, out.netF, out.endF));
+
+  // Investors rows — fees shown as negative (paid)
+  out.invSummary.forEach(r=>{
+    const twp=(out.totalDD>0)?pctText(r.dd/out.totalDD):'0.00%';
+    const nameHtml=`<div class="namecell"><span>${r.name}</span><span class="badge">Start‑of‑window: ${money(r.startCap)}</span></div>`;
+    tb.insertAdjacentHTML('beforeend', row(nameHtml, r.startCap, r.contribInWin, r.dd, twp, r.base, -r.feeMgmt, r.moon, 0, r.net, r.end));
+  });
+
+  // Totals
+  $('tStart').textContent=money(out.totalStartCap);
+  $('tContrib').textContent=money(out.totalContribWin);
+  $('tDD').textContent=money(out.totalDD);
+  $('tTW').textContent='100%';
+  $('tBase').textContent=money(out.baseF+out.baseI_each.reduce((s,x)=>s+x,0));
+  $('tFee').textContent=money(out.feeFromI_total);
+  $('tMoon').textContent=money(out.moonbagReal);
+  $('tDraw').textContent=money(out.drawTotal);
+  $('tNet').textContent=money(out.netF+out.netI_each.reduce((s,x)=>s+x,0));
+  $('tEnd').textContent=money(out.endSum);
+
+  // Dominance note
+  $('domNote').innerHTML=`<b>Dominance:</b> Founders end = ${money(out.endF)}; Max investor end = ${money(out.maxInvEnd)}; Required founders ≥ ${money(out.reqF)} — ${out.domMsg}`;
+
+  // Fee Breakdown — investors
+  const fb=$('feeBody'); fb.innerHTML='';
+  let baseTotal=0, feeTotal=0;
+  out.invSummary.forEach(r=>{
+    baseTotal+=r.base; feeTotal+=r.feeMgmt;
+    fb.insertAdjacentHTML('beforeend', `<tr><td>${r.name}</td><td class="right">${money(r.base)}</td><td class="right">${(out.mgmtFee*100).toFixed(2)}%</td><td class="right">${money(r.feeMgmt)}</td></tr>`);
+  });
+  $('feeBaseTotal').textContent=money(baseTotal);
+  $('feeAmtTotal').textContent=money(feeTotal);
+  $('feeNotes').innerHTML = 'Fee applies to investor <b>base</b> profit only; no fee on moonbag realized/unrealized.';
+
+  // Entry Fee Breakdown
+  const eb=$('entryBody'); eb.innerHTML='';
+  let preT=0,inT=0;
+  out.invSummary.forEach(r=>{
+    preT+=r.entryFeePre; inT+=r.entryFeeIn;
+    eb.insertAdjacentHTML('beforeend', `<tr><td>${r.name}</td><td class="right">${money(r.entryFeePre)}</td><td class="right">${money(r.entryFeeIn)}</td><td class="right">${money(r.entryFeePre+r.entryFeeIn)}</td></tr>`);
+  });
+  $('entryPreTotal').textContent=money(preT);
+  $('entryInTotal').textContent=money(inT);
+  $('entryAllTotal').textContent=money(preT+inT);
+
+  // Fees by Class — founders + all investors (mgmt fees positive for founders, negative for investors; entry fees this window only)
+  const fcb=$('feeClassBody'); fcb.innerHTML='';
+  let clsBaseTotal = out.baseF;
+  let clsFeeTotal = out.feeFromI_total;   // positive
+  let clsEntryTotal = out.entryFeesInTotal; // positive (founders receive)
+
+  fcb.insertAdjacentHTML('beforeend', `<tr>
+    <td>Founders</td><td class="right">${money(out.baseF)}</td>
+    <td class="right">Receives</td><td class="right">—</td>
+    <td class="right">${money(out.feeFromI_total)}</td><td class="right">${money(out.entryFeesInTotal)}</td></tr>`);
+
+  out.invSummary.forEach(r=>{
+    clsBaseTotal += r.base;
+    clsFeeTotal += -r.feeMgmt;
+    clsEntryTotal += -(r.entryFeeIn||0);
+    fcb.insertAdjacentHTML('beforeend', `<tr>
+      <td>${r.name}</td><td class="right">${money(r.base)}</td>
+      <td class="right">${r.base>0?'Pays':'No fee (≤0 base)'}</td>
+      <td class="right">${r.base>0?(out.mgmtFee*100).toFixed(2)+'%':'—'}</td>
+      <td class="right">${money(-r.feeMgmt)}</td>
+      <td class="right">${money(-(r.entryFeeIn||0))}</td></tr>`);
+  });
+  $('feeClassBaseTotal').textContent=money(clsBaseTotal);
+  $('feeClassAmtTotal').textContent=money(clsFeeTotal);
+  $('feeClassEntryTotal').textContent=money(clsEntryTotal);
+
+  // Founders Audit — detailed composition
+  const A=$('auditFounders');
+  const FA=out.foundersAudit;
+  A.innerHTML = `
+    <div>Start‑of‑window capital (incl. pre‑start entry fees)</div><div class="right">${money(FA.start_window_capital)}</div>
+    <div>Contributions in window (incl. entry fees in window)</div><div class="right">${money(FA.contrib_in_window)}</div>
+    <div>Base profit share (TW allocation)</div><div class="right">${money(FA.base_share)}</div>
+    <div>Mgmt fees received (20% of investor base profits)</div><div class="right">${money(FA.mgmt_fees_received)}</div>
+    <div>Moonbag realized received</div><div class="right">${money(FA.moonbag_received)}</div>
+    <div>Draws during window</div><div class="right">− ${money(FA.draws)}</div>
+    <div class="code">Reconciled Founders end capital</div><div class="right code">${money(FA.end_calculated)}</div>
+    <div>Identity minimum WalletEnd check</div><div class="right">${money(FA.identity_min_wallet)}</div>
+  `;
+
+  // Autosave snapshot if enabled
+  const autosave=(localStorage.getItem(LS_KEY_AUTOSAVE)||'1')==='1';
+  if(autosave){
+    const snap=snapshotFromCurrent('',true);
+    const arr=historyLoad();
+    const last=arr[0];
+    const curKey=JSON.stringify({inputs:snap.inputs,view:snap.view});
+    const lastKey=last?JSON.stringify({inputs:last.inputs,view:last.view}):'';
+    if(curKey!==lastKey){
+      arr.unshift(snap);
+      while(arr.length>300)arr.pop();
+      historySave(arr);
+      renderHistory();
+    }
+  }
+
+  // Calc time
+  $('calcTime').textContent = 'Last calc: '+(new Date()).toLocaleTimeString();
+}
+
 function niceStep(range){const pow=Math.pow(10,Math.floor(Math.log10(range)));const base=range/pow;let step=pow;if(base<=1.5)step=1*pow;else if(base<=3)step=2*pow;else if(base<=7)step=5*pow;else step=10*pow;return step}
 function drawAxes(ctx,W,H,P,minV,maxV,labels,yFormatter){if(minV===maxV){minV-=1;maxV+=1}const range=maxV-minV||1;const step=niceStep(range/5);const y0=H-P,x0=P;ctx.strokeStyle='#2a3a55';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(W-P,y0);ctx.moveTo(x0,y0);ctx.lineTo(x0,P);ctx.stroke();const fmt=yFormatter||money;ctx.fillStyle='#aab7c5';ctx.font='11px system-ui';ctx.textAlign='right';let startTick=Math.ceil(minV/step)*step;for(let v=startTick;v<=maxV+1e-9;v+=step){const y=y0-(v-minV)/range*(H-2*P);ctx.strokeStyle='#1b2739';ctx.beginPath();ctx.moveTo(x0,y);ctx.lineTo(W-P,y);ctx.stroke();ctx.fillStyle='#aab7c5';ctx.fillText(fmt(v),x0-6,y+3)}if(minV<0&&maxV>0){const y=y0-(0-minV)/range*(H-2*P);ctx.strokeStyle='#334155';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x0,y);ctx.lineTo(W-P,y);ctx.stroke()}if(labels&&labels.length){const n=labels.length;const spacing=Math.max(1,Math.ceil(n/10));ctx.textAlign='center';for(let i=0;i<n;i+=spacing){const x=x0+(i)*(W-2*P)/Math.max(1,(n-1));ctx.strokeStyle='#2a3a55';ctx.beginPath();ctx.moveTo(x,y0);ctx.lineTo(x,y0+4);ctx.stroke();ctx.save();ctx.translate(x,y0+14);ctx.rotate(-Math.PI/4);ctx.fillStyle='#aab7c5';ctx.fillText(labels[i],0,0);ctx.restore()}}}
 function seriesColors(names){const palette=['#8ab4f8','#a8e6cf','#ffd3b6','#f8b4d9','#fbd38d','#b5f5ec','#d7aefb','#c2f970','#ff9aa2','#9dd6ff'];const m={};names.forEach((n,i)=>m[n]=palette[i%palette.length]);return m}
-function drawChart(){const canvas=$('chartCanvas');const ctx=canvas.getContext('2d');ctx.clearRect(0,0,canvas.width,canvas.height);const W=canvas.width,H=canvas.height,P=60;const src=$('chartSource').value,type=$('chartType').value,includeF=($('includeFounders').value==='yes');const hist=historyLoad();function getSnaps(){if(src==='current')return[snapshotFromCurrent('current',true)];if(src==='latest')return hist[0]?[hist[0]]:[];return hist.slice().reverse()}const snaps=getSnaps();if(snaps.length===0){ctx.fillStyle='#cbd5e1';ctx.fillText('No snapshots available. Save a snapshot or turn on Auto‑save.',P,P+12);return}function xPos(i,n){return P+(i)*(W-2*P)/Math.max(1,(n-1))}const yMoney=v=>money(v),yPct=v=>(v*100).toFixed(0)+'%';const legend=$('legend');legend.innerHTML='';
-if(type==='lineInvFeesProfit'){const labels=snaps.map(s=>new Date(s.ts).toLocaleDateString());const namesSet=new Set();snaps.forEach(s=>(s.results.investors||[]).forEach(r=>namesSet.add(r.name)));const names=Array.from(namesSet);if(includeF)names.unshift('Founders');const colors=seriesColors(names);const series={};names.forEach(n=>series[n]={invested:[],fees:[],profit:[]});snaps.forEach(s=>{names.forEach(n=>{if(n==='Founders'){const F=s.results.founders||{};series[n].invested.push((F.start||0)+(F.contrib||0));series[n].fees.push((F.feeRecvMgmt||0)+(F.feeRecvEntry||0));series[n].profit.push(F.net||0)}else{const r=(s.results.investors||[]).find(x=>x.name===n)||{};series[n].invested.push((r.start||0)+(r.contrib||0));series[n].fees.push(-((r.feePaidTotal||0)));series[n].profit.push(r.net||0)}})});const flat=[];names.forEach(n=>flat.push(...series[n].invested,...series[n].fees,...series[n].profit));let minV=Math.min(...flat),maxV=Math.max(...flat);if(minV===maxV){minV-=1;maxV+=1}const pad=(maxV-minV)*0.1;minV-=pad;maxV+=pad;drawAxes(ctx,W,H,P,minV,maxV,labels,yMoney);function yMap(v){return(H-P)-(v-minV)/(maxV-minV)*(H-2*P)}function drawLine(vals,color,dash){ctx.strokeStyle=color;ctx.setLineDash(dash||[]);ctx.lineWidth=2;ctx.beginPath();vals.forEach((v,i)=>{const x=xPos(i,snaps.length),y=yMap(v);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)});ctx.stroke();ctx.setLineDash([])}names.forEach(n=>{drawLine(series[n].invested,colors[n],[]);drawLine(series[n].fees,colors[n],[6,4]);drawLine(series[n].profit,colors[n],[2,4]);legend.insertAdjacentHTML('beforeend',`<span class="lg"><span class="sw" style="background:${colors[n]}"></span>${n}</span>`)});$('yAxisTitle').textContent='Amount ($)';$('xAxisTitle').textContent='Date';$('chartNote').textContent='Solid = Investments; Dashed = Fees (investors negative, founders positive); Dotted = Net profit. Data by snapshot date.';return}
-if(type==='barNet'||type==='barBase'){const snap=snaps[snaps.length-1];const names=['Founders',...(snap.results.investors||[]).map(r=>r.name)];const colors=seriesColors(names);const labels=names.slice();const vals=names.map(n=>{if(n==='Founders')return(type==='barNet')?(snap.results.founders.net||0):(snap.results.founders.base||0);const r=(snap.results.investors||[]).find(x=>x.name===n)||{};return(type==='barNet')?(r.net||0):(r.base||0)});let minV=Math.min(0,...vals),maxV=Math.max(1,...vals);if(minV===maxV){minV-=1;maxV+=1}const pad=(maxV-minV)*0.1;minV-=pad;maxV+=pad;drawAxes(ctx,W,H,P,minV,maxV,labels,yMoney);const n=labels.length,y0=H-P;const barW=Math.min(40,Math.max(22,(W-2*P)/n*0.5));function yMap(v){return y0-(v-minV)/(maxV-minV)*(H-2*P)}labels.forEach((lab,i)=>{const x=P+i*(W-2*P)/Math.max(1,(n-1));const v=vals[i];const y=yMap(Math.max(0,v));const yZero=yMap(0);ctx.fillStyle=colors[lab];ctx.fillRect(x-barW/2,Math.min(y,yZero),barW,Math.abs(yZero-y));ctx.fillStyle='#cbd5e1';ctx.textAlign='center';ctx.fillText(money(v),x,Math.min(y,yZero)-6)});$('yAxisTitle').textContent=(type==='barNet')?'Net Profit ($)':'Base Profit Share ($)';$('xAxisTitle').textContent='Class / Investor';$('chartNote').textContent=(type==='barNet')?'Net profit after fees and moonbag realized — latest snapshot.':'Base profit share by class — latest snapshot.';return}
-if(type==='lineEnd'||type==='lineTW'){const labels=snaps.map(s=>new Date(s.ts).toLocaleDateString());const namesSet=new Set();snaps.forEach(s=>(s.results.investors||[]).forEach(r=>namesSet.add(r.name)));let names=Array.from(namesSet);if(includeF)names.unshift('Founders');const colors=seriesColors(names);const series={};names.forEach(n=>series[n]=[]);snaps.forEach(s=>{names.forEach(n=>{if(n==='Founders'){series[n].push((type==='lineEnd')?(s.results.founders.end||0):(s.results.founders.tw||0))}else{const r=(s.results.investors||[]).find(x=>x.name===n)||{};series[n].push((type==='lineEnd')?(r.end||0):(r.tw||0))}})});const flat=[];names.forEach(n=>flat.push(...series[n]));let minV,maxV,yFmt;if(type==='lineTW'){minV=0;maxV=Math.max(1,...flat,0.2);yFmt=v=>(v*100).toFixed(0)+'%'}else{minV=Math.min(...flat);maxV=Math.max(...flat);const pad=(maxV-minV)*0.1;minV-=pad;maxV+=pad;yFmt=yMoney}drawAxes(ctx,W,H,P,minV,maxV,labels,yFmt);function yMap(v){return(H-P)-(v-minV)/(maxV-minV)*(H-2*P)}function drawLine(vals,color){ctx.strokeStyle=color;ctx.setLineDash([]);ctx.lineWidth=2;ctx.beginPath();vals.forEach((v,i)=>{const x=P+(i)*(W-2*P)/Math.max(1,(vals.length-1));const y=yMap(v);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)});ctx.stroke()}names.forEach(n=>{drawLine(series[n],colors[n]);legend.insertAdjacentHTML('beforeend',`<span class="lg"><span class="sw" style="background:${colors[n]}"></span>${n}</span>`)});$('yAxisTitle').textContent=(type==='lineTW')?'TW Share (%)':'End Capital ($)';$('xAxisTitle').textContent='Date';$('chartNote').textContent=(type==='lineTW')?'Time‑weighted share (0–100%) across snapshots.':'End capital by snapshot date.';return}}
+function drawPoint(ctx,x,y,color){ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,3,0,2*Math.PI);ctx.fill()}
+function drawChart(){
+  const canvas=$('chartCanvas');const ctx=canvas.getContext('2d');
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  const W=canvas.width,H=canvas.height,P=60;
+  const src=$('chartSource').value,type=$('chartType').value,includeF=($('includeFounders').value==='yes');
+  const hist=historyLoad();
+  function getSnaps(){if(src==='current')return[snapshotFromCurrent('current',true)];if(src==='latest')return hist[0]?[hist[0]]:[];return hist.slice().reverse()}
+  const snaps=getSnaps();
+  if(snaps.length===0){ctx.fillStyle='#cbd5e1';ctx.fillText('No snapshots available. Save a snapshot or turn on Auto‑save.',P,P+12);return}
+  function xPos(i,n){return P+(i)*(W-2*P)/Math.max(1,(n-1))}
+  const yMoney=v=>money(v),yPct=v=>(v*100).toFixed(0)+'%';
+  const legend=$('legend');legend.innerHTML='';
+
+  if(type==='lineInvFeesProfit'){
+    const labels=snaps.map(s=>new Date(s.ts).toLocaleDateString());
+    const namesSet=new Set();snaps.forEach(s=>(s.results.investors||[]).forEach(r=>namesSet.add(r.name)));
+    const names=Array.from(namesSet);if(includeF)names.unshift('Founders');
+    const colors=seriesColors(names);
+    const series={};names.forEach(n=>series[n]={invested:[],fees:[],profit:[]});
+    snaps.forEach(s=>{
+      names.forEach(n=>{
+        if(n==='Founders'){const F=s.results.founders||{};series[n].invested.push((F.start||0)+(F.contrib||0));series[n].fees.push((F.feeRecvMgmt||0)+(F.feeRecvEntry||0));series[n].profit.push(F.net||0)}
+        else{const r=(s.results.investors||[]).find(x=>x.name===n)||{};series[n].invested.push((r.start||0)+(r.contrib||0));series[n].fees.push(-((r.feePaidTotal||0)));series[n].profit.push(r.net||0)}
+      });
+    });
+    const flat=[];names.forEach(n=>flat.push(...series[n].invested,...series[n].fees,...series[n].profit));
+    let minV=Math.min(...flat),maxV=Math.max(...flat);if(minV===maxV){minV-=1;maxV+=1}const pad=(maxV-minV)*0.1;minV-=pad;maxV+=pad;
+    drawAxes(ctx,W,H,P,minV,maxV,labels,yMoney);
+    function yMap(v){return(H-P)-(v-minV)/(maxV-minV)*(H-2*P)}
+    function drawLine(vals,color,dash){ctx.strokeStyle=color;ctx.setLineDash(dash||[]);ctx.lineWidth=2;ctx.beginPath();vals.forEach((v,i)=>{const x=xPos(i,snaps.length),y=yMap(v);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)});ctx.stroke();ctx.setLineDash([]);if(vals.length===1){drawPoint(ctx,P+(W-2*P)/2,yMap(vals[0]),color)}}
+    names.forEach(n=>{drawLine(series[n].invested,colors[n],[]);drawLine(series[n].fees,colors[n],[6,4]);drawLine(series[n].profit,colors[n],[2,4]);legend.insertAdjacentHTML('beforeend',`<span class="lg"><span class="sw" style="background:${colors[n]}"></span>${n}</span>`)});
+    $('yAxisTitle').textContent='Amount ($)';$('xAxisTitle').textContent='Date';$('chartNote').textContent='Solid = Investments; Dashed = Fees (investors negative, founders positive); Dotted = Net profit. Data by snapshot date.';return;
+  }
+
+  if(type==='barNet'||type==='barBase'){
+    const snap=snaps[snaps.length-1];
+    const names=['Founders',...(snap.results.investors||[]).map(r=>r.name)];
+    const colors=seriesColors(names);
+    const labels=names.slice();
+    const vals=names.map(n=>{
+      if(n==='Founders')return(type==='barNet')?(snap.results.founders.net||0):(snap.results.founders.base||0);
+      const r=(snap.results.investors||[]).find(x=>x.name===n)||{};
+      return(type==='barNet')?(r.net||0):(r.base||0);
+    });
+    let minV=Math.min(0,...vals),maxV=Math.max(1,...vals);if(minV===maxV){minV-=1;maxV+=1}const pad=(maxV-minV)*0.1;minV-=pad;maxV+=pad;
+    drawAxes(ctx,W,H,P,minV,maxV,labels,yMoney);
+    const n=labels.length,y0=H-P;const barW=Math.min(40,Math.max(22,(W-2*P)/n*0.5));function yMap(v){return y0-(v-minV)/(maxV-minV)*(H-2*P)}
+    labels.forEach((lab,i)=>{const x=P+i*(W-2*P)/Math.max(1,(n-1));const v=vals[i];const y=yMap(Math.max(0,v));const yZero=yMap(0);ctx.fillStyle=colors[lab];ctx.fillRect(x-barW/2,Math.min(y,yZero),barW,Math.abs(yZero-y));ctx.fillStyle='#cbd5e1';ctx.textAlign='center';ctx.fillText(money(v),x,Math.min(y,yZero)-6)});
+    $('yAxisTitle').textContent=(type==='barNet')?'Net Profit ($)':'Base Profit Share ($)';$('xAxisTitle').textContent='Class / Investor';$('chartNote').textContent=(type==='barNet')?'Net profit after fees and moonbag realized — latest snapshot.':'Base profit share by class — latest snapshot.';return;
+  }
+
+  if(type==='lineEnd'||type==='lineTW'){
+    const labels=snaps.map(s=>new Date(s.ts).toLocaleDateString());
+    const namesSet=new Set();snaps.forEach(s=>(s.results.investors||[]).forEach(r=>namesSet.add(r.name)));
+    let names=Array.from(namesSet);if(includeF)names.unshift('Founders');
+    const colors=seriesColors(names);
+    const series={};names.forEach(n=>series[n]=[]);
+    snaps.forEach(s=>{
+      names.forEach(n=>{
+        if(n==='Founders'){series[n].push((type==='lineEnd')?(s.results.founders.end||0):(s.results.founders.tw||0))}
+        else{const r=(s.results.investors||[]).find(x=>x.name===n)||{};series[n].push((type==='lineEnd')?(r.end||0):(r.tw||0))}
+      });
+    });
+    const flat=[];names.forEach(n=>flat.push(...series[n]));let minV,maxV,yFmt;
+    if(type==='lineTW'){minV=0;maxV=Math.max(1,...flat,0.2);yFmt=v=>(v*100).toFixed(0)+'%'} else {minV=Math.min(...flat);maxV=Math.max(...flat);const pad=(maxV-minV)*0.1;minV-=pad;maxV+=pad;yFmt=yMoney}
+    drawAxes(ctx,W,H,P,minV,maxV,labels,yFmt);
+    function yMap(v){return(H-P)-(v-minV)/(maxV-minV)*(H-2*P)}
+    function drawLine(vals,color){ctx.strokeStyle=color;ctx.setLineDash([]);ctx.lineWidth=2;ctx.beginPath();vals.forEach((v,i)=>{const x=P+(i)*(W-2*P)/Math.max(1,(vals.length-1));const y=yMap(v);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)});ctx.stroke();if(vals.length===1){drawPoint(ctx,P+(W-2*P)/2,yMap(vals[0]),color)}}
+    names.forEach(n=>{drawLine(series[n],colors[n]);legend.insertAdjacentHTML('beforeend',`<span class="lg"><span class="sw" style="background:${colors[n]}"></span>${n}</span>`)});
+    $('yAxisTitle').textContent=(type==='lineTW')?'TW Share (%)':'End Capital ($)';$('xAxisTitle').textContent='Date';$('chartNote').textContent=(type==='lineTW')?'Time‑weighted share (0–100%) across snapshots.':'End capital by snapshot date.';return;
+  }
+}
+
 function setWalletToMin(){const out=compute(true);$('walletSize').value=out.minWallet.toFixed(2);recalc()}
 function setView(mode){viewMode=mode;$('viewWeek').classList.toggle('active',mode==='week');$('viewMax').classList.toggle('active',mode==='max');recalc()}
 function restoreSnapshot(id){const arr=historyLoad();const snap=arr.find(s=>s.id===id);if(!snap)return alert('Snapshot not found');applyInputs(snap.inputs);setView(snap.view||'week');recalc();setTab('calcTab')}
 function deleteSnapshot(id){const arr=historyLoad().filter(s=>s.id!==id);historySave(arr);renderHistory()}
-function renderDiagnostics(){const checks=[['winStart','Start date input'],['winEnd','End date input'],['walletSize','Wallet size input'],['realizedProfit','Realized profit input'],['moonbagReal','Moonbag realized input'],['moonbagUnreal','Moonbag unrealized input'],['includeUnreal','Include unrealized toggle'],['moonbagFounderPct','Moonbag founders %'],['mgmtFeePct','Regular fund fee %'],['entryFeePct','Entry fee %'],['feeReducesInvestor','Entry fee net rule toggle'],['founderCount','Founders count'],['drawPerFounder','Weekly draw per founder'],['domLeadPct','Dominance lead %'],['founderBody','Founders table body'],['invBody','Investors table body'],['auditBody','Audit panel'],['kpis','KPI bar'],['allocBody','Results body'],['feeBody','Mgmt fee breakdown body'],['entryBody','Entry fee breakdown body'],['feeClassBody','Fees by Class body'],['consistencyBox','Consistency box'],['btnRecalc','Recalculate button'],['btnSetComputed','Set Wallet = Computed button'],['btnAccumulate','Accumulate→Max button'],['btnResetMax','Reset Max button']];const el=$('diagList');el.innerHTML='';checks.forEach(([id,label])=>{const ok=!!$(id);el.insertAdjacentHTML('beforeend',`<div>${label} — <b style="color:${ok?'#8df59b':'#ff8a8a'}">${ok?'OK':'MISSING'}</b></div>`)});}
+function renderDiagnostics(){const checks=[['winStart','Start date input'],['winEnd','End date input'],['walletSize','Wallet size input'],['realizedProfit','Realized profit input'],['moonbagReal','Moonbag realized input'],['moonbagUnreal','Moonbag unrealized input'],['includeUnreal','Include unrealized toggle'],['moonbagFounderPct','Moonbag founders %'],['mgmtFeePct','Regular fund fee %'],['entryFeePct','Entry fee %'],['feeReducesInvestor','Entry fee net rule toggle'],['founderCount','Founders count'],['drawPerFounder','Weekly draw per founder'],['domLeadPct','Dominance lead %'],['founderBody','Founders table body'],['invBody','Investors table body'],['auditBody','Audit panel'],['kpis','KPI bar'],['allocBody','Results body'],['feeBody','Mgmt fee breakdown body'],['entryBody','Entry fee breakdown body'],['feeClassBody','Fees by Class body'],['auditFounders','Founders audit body'],['consistencyBox','Consistency box'],['btnRecalc','Recalculate button'],['btnSetComputed','Set Wallet = Computed button'],['btnAccumulate','Accumulate→Max button'],['btnResetMax','Reset Max button']];const el=$('diagList');el.innerHTML='';checks.forEach(([id,label])=>{const ok=!!$(id);el.insertAdjacentHTML('beforeend',`<div>${label} — <b style="color:${ok?'#8df59b':'#ff8a8a'}">${ok?'OK':'MISSING'}</b></div>`)});}
+
 function autoInit(){try{const iso=(new Date()).toISOString().slice(0,10);$('winEnd').value=$('winEnd').value||iso;seedInvestors();$('seedMsg').textContent='Data seeded ✓';initAutoSaveToggle();if(historyLoad().length===0){const base=snapshotFromCurrent('Baseline (seeded)',false);historySave([base])}renderHistory();recalc();setTimeout(()=>{const body=$('allocBody');if(!body||body.children.length===0){recalc()}},150);setTimeout(renderDiagnostics,60)}catch(e){$('seedMsg').textContent='Seeding error: '+e.message}}
 $('btnReseed').addEventListener('click',()=>{seedInvestors();recalc()});$('btnRecalcTop').addEventListener('click',()=>{recalc()});window.addEventListener('load',autoInit);
 </script>
 </body>
 </html>
+"""
+with open(v5_path, "w", encoding="utf-8") as f:
+    f.write(html)
+with open(index_path, "w", encoding="utf-8") as f:
+    f.write(html)
+
+(v5_path, index_path)
