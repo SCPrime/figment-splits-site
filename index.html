@@ -1,16 +1,4 @@
-# Build a thoroughly fixed HTML (v5) that:
-# - Ensures fee breakdown tables always populate (investor rows + totals)
-# - Correctly signs fees (investors pay, founders receive)
-# - Adds a complete Founders Audit section with reconciliations
-# - Makes all chart modes work for all data sources (current / latest / all), even with a single snapshot
-# - Labels axes on every chart and handles percent vs money scales
-# - Keeps the Edge/iOS auto-seed and auto-calc behavior
-# - Provides as two files: a versioned file and index.html for straight GitHub Pages deployment
-
-v5_path = "/mnt/data/Founders_Fund_Splits_v2m_edge_hist_v5.html"
-index_path = "/mnt/data/index.html"
-
-html = r"""<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
@@ -645,10 +633,3 @@ $('btnReseed').addEventListener('click',()=>{seedInvestors();recalc()});$('btnRe
 </script>
 </body>
 </html>
-"""
-with open(v5_path, "w", encoding="utf-8") as f:
-    f.write(html)
-with open(index_path, "w", encoding="utf-8") as f:
-    f.write(html)
-
-(v5_path, index_path)
