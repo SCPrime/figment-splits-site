@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>Founders Fund — Time‑Weighted Split Calculator (v2m + PGP)</title>
+<title>Founders Fund — Time‑Weighted Split Calculator (PGP enabled)</title>
 <style>
   :root{--bg:#0b0e14;--panel:#121720;--text:#e6edf3;--muted:#9aa4b2;--accent:#39d0d8;--warn:#ffb020;--bad:#ff6b6b;--good:#35c759;--line:#233047;--ink:#0f141c}
   html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial;margin:0;padding:0}
@@ -22,7 +22,6 @@
   input[type="number"],input[type="text"],input[type="date"],select{width:100%;background:#0f141c;color:#e6edf3;border:1px solid #263043;padding:9px 10px;border-radius:8px;font-size:14px}
   .btn{background:#172133;color:#e6edf3;border:1px solid #283753;padding:9px 12px;border-radius:8px;cursor:pointer;font-weight:600}
   .btn:hover{border-color:#33507a}
-  .toolbar{display:flex;gap:8px;flex-wrap:wrap}
   .small{font-size:12px;color:#cbd5e1}
   .pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;border:1px solid #334155;color:#cbd5e1;margin:4px 8px 0 0}
   .tablewrap{width:100%;overflow-x:auto}
@@ -34,7 +33,6 @@
   .namecell{display:flex;justify-content:space-between;gap:8px;align-items:center}
   .badge{font-size:11px;border:1px solid #334155;border-radius:999px;padding:1px 6px;color:#cbd5e1}
   .warnbox{border:1px solid #635015;background:#2b2315;color:#f6e4b4;border-radius:8px;padding:8px 10px;margin-top:8px}
-  .flex{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
   .legend{margin-top:6px;display:flex;gap:12px;flex-wrap:wrap}
   .lg{display:inline-flex;align-items:center;gap:6px}
   .sw{width:12px;height:12px;border-radius:2px;display:inline-block}
@@ -48,12 +46,10 @@
   <div class="status">
     <span class="dot ok"></span><b>Calculator ready.</b>
     <span id="seedMsg" class="small">Seeding defaults…</span>
-    <div class="toolbar">
-      <button class="btn" id="btnReseed">Force re‑seed</button>
-      <button class="btn" id="btnRecalcTop">Recalculate</button>
-      <label class="small"><input type="checkbox" id="autoSave" checked> Auto‑save on Recalculate</label>
-      <button class="btn" id="btnSaveSnap">Save snapshot now</button>
-    </div>
+    <button class="btn" id="btnReseed">Force re‑seed</button>
+    <button class="btn" id="btnRecalcTop">Recalculate</button>
+    <label class="small"><input type="checkbox" id="autoSave" checked> Auto‑save on Recalculate</label>
+    <button class="btn" id="btnSaveSnap">Save snapshot now</button>
     <span class="small" id="calcTime"></span>
   </div>
 
@@ -72,7 +68,7 @@
     <div class="grid">
       <div style="grid-column:span 3">
         <label>View</label>
-        <div class="flex">
+        <div>
           <button id="viewWeek" class="btn" onclick="setView('week')">Week</button>
           <button id="viewMax" class="btn" onclick="setView('max')">Max</button>
         </div>
@@ -136,13 +132,17 @@
       </div>
       <div style="grid-column:span 2">
         <label>Weekly draw per founder ($)</label>
-        <input id="drawPerFounder" type="number" step="1" value="1000"/>
+        <input id="drawPerFounder" type="number" step="1" value="0"/>
+      </div>
+      <div style="grid-column:span 3">
+        <label>Apply founders’ draws in this period?</label>
+        <select id="applyDraws"><option value="no" selected>No</option><option value="yes">Yes</option></select>
       </div>
       <div style="grid-column:span 3">
         <label>Dominance lead margin (%) over largest investor</label>
         <input id="domLeadPct" type="number" step="0.1" value="0"/>
       </div>
-      <div style="grid-column:span 2">
+      <div style="grid-column:span 1">
         <label>&nbsp;</label>
         <button class="btn" id="btnRecalc" onclick="recalc()">Recalculate</button>
       </div>
@@ -161,10 +161,10 @@
     </div>
 
     <div class="small" style="margin-top:6px">
-      Identity: <code>WalletEnd = Start + Contrib + BaseProfit + MoonbagRealized (+ Unrealized?) − Draws</code>.
+      Identity: <code>WalletEnd = Start + Contrib + BaseProfit + MoonbagRealized (+ Unrealized?) − Draws (if applied)</code>.
     </div>
     <div class="warnbox" id="consistencyBox" style="display:none">
-      <b>Consistency check:</b> WalletEnd must be ≥ <span id="minWallet"></span> (= Start + Contrib − Draws + MoonbagRealized<span id="unrealTerm"></span>).
+      <b>Consistency check:</b> WalletEnd must be ≥ <span id="minWallet"></span> (= Start + Contrib − Draws?<span id="unrealTerm"></span> + MoonbagRealized).
       <button class="btn" style="margin-left:8px" onclick="setWalletToMin()">Set Wallet = minimum</button>
     </div>
 
@@ -187,9 +187,7 @@
     </div>
 
     <div class="panel">
-      <h2>Investors & Contributions
-        <span class="small">— Keys: Enter resets selection • Esc resets • Ctrl/⌘+Enter recalculates</span>
-      </h2>
+      <h2>Investors & Contributions</h2>
       <div class="tablewrap">
         <table id="invTable">
           <thead>
@@ -312,7 +310,7 @@
           </tfoot>
         </table>
       </div>
-      <div class="small">Entry fees are capital transfers to Founders. Pre‑start fees increase founders’ start‑of‑window capital; in‑window fees count as founders’ in‑window contrib and affect dollar‑days immediately.</div>
+      <div class="small">Entry fees are capital transfers to Founders. Pre‑start fees increase founders’ start‑of‑window capital; in‑window fees count as founders’ in‑window contribution and affect dollar‑days immediately.</div>
     </div>
 
     <div class="panel">
@@ -357,7 +355,7 @@
     <div class="small">Snapshots are saved to your browser’s local storage. They include inputs and computed results (for charts).</div>
     <div id="histList" class="small" style="margin-top:10px"></div>
     <div class="hr"></div>
-    <div class="flex">
+    <div>
       <button class="btn" onclick="exportHistory()">Export history</button>
       <input type="file" id="histFile" accept=".json" style="display:none"/>
       <button class="btn" onclick="document.getElementById('histFile').click()">Import history</button>
@@ -400,7 +398,7 @@
       <canvas id="chart" width="1100" height="420"></canvas>
       <div class="legend" id="legend"></div>
       <div class="small" id="chartNote"></div>
-      <div class="small" style="margin-top:6px"><b id="yAxisTitle"></b><span class="small"> — Y‑axis; </span><b id="xAxisTitle"></b><span class="small"> — X‑axis</span></div>
+      <div class="small" style="margin-top:6px"><b id="yAxisTitle"></b> — Y‑axis · <b id="xAxisTitle"></b> — X‑axis</div>
     </div>
   </div>
 
@@ -412,7 +410,7 @@
 </div>
 
 <script>
-/* ===== Utilities ===== */
+/* ---------- helpers ---------- */
 const $=(id)=>document.getElementById(id);
 function money(x){return '$'+Number(x||0).toLocaleString(undefined,{maximumFractionDigits:2})}
 function pct(x){return (100*(x||0)).toFixed(2)+'%'}
@@ -420,7 +418,7 @@ function daysBetweenInclusive(d0,d1){const ms=(new Date(d1)-new Date(d0));return
 function parseNum(v){const x=parseFloat(v);return isNaN(x)?0:x}
 function todayISO(){const d=new Date();return d.toISOString().slice(0,10)}
 
-/* ===== Tabs ===== */
+/* ---------- tabs ---------- */
 document.querySelectorAll('.tab').forEach(t=>{
   t.addEventListener('click',()=>{
     document.querySelectorAll('.tab').forEach(a=>a.classList.remove('active'));
@@ -431,13 +429,13 @@ document.querySelectorAll('.tab').forEach(t=>{
   });
 });
 
-/* ===== View (Week vs Max) ===== */
+/* ---------- view (week/max) ---------- */
 let viewMode='week';
 function setView(mode){viewMode=mode;$('viewWeek').classList.toggle('active',mode==='week');$('viewMax').classList.toggle('active',mode==='max');recalc();}
 
-/* ===== Investors table helpers ===== */
+/* ---------- investor table ops ---------- */
 let selectedRow=null;
-function resetSelection(){const tbody=document.getElementById('invBody');[...tbody.children].forEach(r=>r.style.outline='none');selectedRow=null}
+function resetSelection(){const tbody=$('invBody');[...tbody.children].forEach(r=>r.style.outline='none');selectedRow=null}
 function removeRow(el){el.closest('tr').remove()}
 function addInvestor(name='Investor'){
   const tbody=$('invBody'); const tr=document.createElement('tr');
@@ -461,7 +459,7 @@ function addContribToSelected(){ if(!selectedRow){alert('Click a row to select a
 function resetToDefaults(){ $('invBody').innerHTML=''; seedInvestors(); recalc(); }
 function addFounderRow(dateStr='',amt=''){const tr=document.createElement('tr');tr.innerHTML=`<td><input type="date" value="${dateStr||'2025-07-10'}"/></td><td><input type="number" step="0.01" value="${amt||'0'}"/></td><td><span class="x" onclick="removeRow(this)">Remove</span></td>`;$('founderBody').appendChild(tr)}
 
-/* ===== Seeds ===== */
+/* ---------- seeds ---------- */
 function seedInvestors(){
   const tbody=$('invBody'); tbody.innerHTML='';
   function row(name,dateStr,amt){const tr=document.createElement('tr');tr.onclick=()=>{selectedRow=tr;[...tbody.children].forEach(r=>r.style.outline='none');tr.style.outline='1px dashed #3b82f6'};tr.innerHTML=`<td><input type="text" value="${name}"/></td><td><input type="date" value="${dateStr}"/></td><td><input type="number" step="0.01" value="${amt}"/></td><td><select><option value="default" selected>Use global</option><option value="yes">Reduce investor by fee</option><option value="no">Fee outside (investor full)</option></select></td><td><span class="x" onclick="addContribInline(this)">+ Add</span> · <span class="x" onclick="removeRow(this)">Remove</span></td>`;tbody.appendChild(tr)}
@@ -472,7 +470,7 @@ function seedInvestors(){
   row('Damon','2025-08-02','5000');
 }
 
-/* ===== Founders gather ===== */
+/* ---------- founders gather ---------- */
 function gatherFounders(start,end){
   const rows=[...document.querySelectorAll('#founderBody tr')];
   let startCap=0,contribInWin=0,dd=0;
@@ -491,7 +489,7 @@ function gatherFounders(start,end){
   return {startCap,contribInWin,dd};
 }
 
-/* ===== Classify audit ===== */
+/* ---------- classify (audit text) ---------- */
 function classifyRows(start,end){
   const feeReduceGlobal=$('feeReducesInvestor').value;
   const entryFee=parseNum($('entryFeePct').value)/100.0;
@@ -514,14 +512,14 @@ function classifyRows(start,end){
   return lines.join('<br/>');
 }
 
-/* ===== Max ledger ===== */
+/* ---------- max ledger ---------- */
 const LS_MAX='ff_max_accum_v2m';
 function loadMax(){try{return parseNum(localStorage.getItem(LS_MAX)||'0')}catch(e){return 0}}
 function saveMax(v){try{localStorage.setItem(LS_MAX,String(v))}catch(e){}}
 function resetMax(){saveMax(0);recalc()}
 function accumulateToMax(){const out=compute(true);const add=out.feesToFounders_total;saveMax(loadMax()+add);recalc()}
 
-/* ===== Compute ===== */
+/* ---------- compute ---------- */
 function compute(dry=false){
   const start=$('winStart').value;
   const end=$('winEnd').value || todayISO();
@@ -536,7 +534,8 @@ function compute(dry=false){
   const includeUnreal=($('includeUnreal').value==='yes');
   const founderCount=Math.max(1,parseInt(parseNum($('founderCount').value)));
   const drawPer=parseNum($('drawPerFounder').value);
-  const drawTotal=founderCount*drawPer;
+  const applyDraws=($('applyDraws').value==='yes');
+  const drawTotal=applyDraws ? founderCount*drawPer : 0;
   const domLead=parseNum($('domLeadPct').value)/100.0;
 
   // Founders baseline
@@ -636,9 +635,13 @@ function compute(dry=false){
     name:x.name, startCap:x.startCap, contribInWin:x.contribInWin, dd:x.dd,
     base:baseI_each[i], feeMgmt:feeFromI_each[i], moon:moonI_each[i],
     net:netI_each[i], end:endI_each[i],
-    entryPre:(entryPreBy.get(x.name)||0), entryIn:(entryInBy.get(x.name)||0),
+    entryPre:(0), entryIn:(0), // filled below
     pgp:(x.dd>0)?(netI_each[i]*totalDays/x.dd):0
   }));
+  invSummary.forEach(r=>{
+    r.entryPre = ( (entryPreBy.get(r.name) || entryPreBy.get(r.name.toLowerCase()) ) || 0);
+    r.entryIn  = ( (entryInBy.get(r.name)  || entryInBy.get(r.name.toLowerCase())  ) || 0);
+  });
 
   const feesToFounders_total=entryFees_thisWin+feeFromI_total;
 
@@ -646,10 +649,10 @@ function compute(dry=false){
           totalStartCap,totalContribWin,profitCore,moonbagReal,moonbagUnreal,includeUnreal,
           moonF,baseF,baseI_each,feeFromI_each,feeFromI_total,moonI_total,moonI_each,
           netF,netI_each,endF,endI_each,endSum,domState,domMsg,reqF,maxInvEnd,drawTotal,
-          feesToFounders_total,entryPreBy,entryInBy,pgpF,walletSize,minWallet,mgmtFee};
+          feesToFounders_total,pgpF,walletSize,minWallet,mgmtFee,applyDraws};
 }
 
-/* ===== Recalc & render ===== */
+/* ---------- recalc & render ---------- */
 function recalc(){
   const start=$('winStart').value; const end=$('winEnd').value||todayISO();
   if(!start||!end){alert('Set allocation window dates.');return;}
@@ -692,7 +695,9 @@ function recalc(){
   const namesPresent=new Set(out.invSummary.map(r=>r.name.toLowerCase()));
   function inject(r){
     const twp=(out.totalDD>0)?pct(r.dd/out.totalDD):'0.00%';
-    tb.insertAdjacentHTML('beforeend',row(`<div class="namecell"><span>${r.name}</span><span class="badge">Pre‑start: ${money(r.startCap)}</span></div>`,r.startCap,r.contribInWin,r.dd,twp,r.base,-r.feeMgmt,r.moon,0,r.net,pgpFmt(r.pgp),r.end));
+    tb.insertAdjacentHTML('beforeend',row(
+      `<div class="namecell"><span>${r.name}</span><span class="badge">Pre‑start: ${money(r.startCap)}</span></div>`,
+      r.startCap,r.contribInWin,r.dd,twp,r.base,-r.feeMgmt,r.moon,0,r.net,pgpFmt(r.pgp),r.end));
   }
   out.invSummary.forEach(inject);
   if(!namesPresent.has('laura')) inject({name:'Laura',startCap:0,contribInWin:0,dd:0,base:0,feeMgmt:0,moon:0,net:0,pgp:0,end:0});
@@ -712,7 +717,7 @@ function recalc(){
   $('tPGP').textContent='—';
 
   // Dominance note
-  $('domNote').innerHTML=`<b>Dominance:</b> Founders end = ${money(out.endF)}; Max investor end = ${money(out.maxInvEnd)}; Required founders ≥ ${money(out.reqF)} — ${out.domMsg}`;
+  $('domNote').innerHTML=`<b>Dominance:</b> Founders end = ${money(out.endF)}; Max investor end = ${money(Math.max(0,...out.invSummary.map(r=>r.end)))}; Required founders ≥ ${money(out.reqF)} — ${out.domMsg}`;
 
   // Fee Breakdown — investors
   const fb=$('feeBody'); fb.innerHTML=''; let baseTotal=0, feeTotal=0;
@@ -727,12 +732,13 @@ function recalc(){
 
   // Entry Fee Breakdown
   const eb=$('entryBody'); eb.innerHTML=''; let preTot=0,inTot=0;
-  const allNames=new Set([...namesPresent]); allNames.add('laura'); allNames.add('damon');
-  [...allNames].forEach(n=>{
-    const proper=n.charAt(0).toUpperCase()+n.slice(1);
-    const ref=out.entryPreBy.has(proper)||out.entryInBy.has(proper)?proper:(out.entryPreBy.has(n)||out.entryInBy.has(n)?n:proper);
-    const pre=(out.entryPreBy.get(ref)||0), inn=(out.entryInBy.get(ref)||0); preTot+=pre; inTot+=inn;
-    eb.insertAdjacentHTML('beforeend', `<tr><td>${proper}</td><td class="right">${money(pre)}</td><td class="right">${money(inn)}</td><td class="right">${money(pre+inn)}</td></tr>`);
+  const nameSet=new Set([...out.invSummary.map(r=>r.name)]);
+  nameSet.add('Laura'); nameSet.add('Damon');
+  nameSet.forEach(n=>{
+    const pre = out.invSummary.find(r=>r.name===n)?.entryPre || 0;
+    const inn = out.invSummary.find(r=>r.name===n)?.entryIn  || 0;
+    preTot+=pre; inTot+=inn;
+    eb.insertAdjacentHTML('beforeend', `<tr><td>${n}</td><td class="right">${money(pre)}</td><td class="right">${money(inn)}</td><td class="right">${money(pre+inn)}</td></tr>`);
   });
   $('entryPreTotal').textContent=money(preTot); $('entryInTotal').textContent=money(inTot); $('entryAllTotal').textContent=money(preTot+inTot);
 
@@ -761,16 +767,14 @@ function recalc(){
   // Diagnostics
   renderDiagnostics();
 
-  // Auto-save snapshot
   if($('autoSave').checked){ saveSnapshot(out); }
-
   $('calcTime').textContent='Last calc: '+(new Date()).toLocaleTimeString();
 }
 
-/* ===== Founders Audit ===== */
+/* ---------- founders audit ---------- */
 function renderFoundersAudit(out){
-  const A=$('auditFounders'); const pgpFmt=v=> (isFinite(v)?(v*100).toFixed(2)+'%':'—');
-  const shareF=(out.totalDD>0)?out.f.dd/out.totalDD:0;
+  const A=$('auditFounders'); const shareF=(out.totalDD>0)?out.f.dd/out.totalDD:0;
+  const pgpFmt=v=>(isFinite(v)?(v*100).toFixed(2)+'%':'—');
   A.innerHTML=`
     <div class="grid" style="grid-template-columns: 1fr 1fr; gap:6px">
       <div>Window</div><div class="right">${out.start} → ${out.end} (${out.totalDays} days)</div>
@@ -781,7 +785,7 @@ function renderFoundersAudit(out){
       <div>Base profit (by TW share)</div><div class="right">${money(out.baseF)}</div>
       <div>Mgmt fees received from investors</div><div class="right">${money(out.feeFromI_total)}</div>
       <div>Moonbag realized to founders</div><div class="right">${money(out.moonF)}</div>
-      <div>Draws (founders)</div><div class="right">-${money(out.drawTotal)}</div>
+      <div>Draws (applied?)</div><div class="right">${out.applyDraws?('-'+money(out.drawTotal)):'$0.00'}</div>
       <div><b>Net profit (founders)</b></div><div class="right"><b>${money(out.netF)}</b></div>
       <div><b>End capital (founders)</b></div><div class="right"><b>${money(out.endF)}</b></div>
       <div>PGP (period %, time‑weighted)</div><div class="right">${pgpFmt(out.pgpF)}</div>
@@ -789,7 +793,7 @@ function renderFoundersAudit(out){
     </div>`;
 }
 
-/* ===== Diagnostics ===== */
+/* ---------- diagnostics ---------- */
 function renderDiagnostics(){
   const checks=[
     ['winStart','Start date input'],['winEnd','End date input'],['walletSize','Wallet size input'],
@@ -798,7 +802,7 @@ function renderDiagnostics(){
     ['moonbagFounderPct','Moonbag founders %'],['mgmtFeePct','Regular fund fee %'],
     ['entryFeePct','Entry fee %'],['feeReducesInvestor','Entry fee net rule toggle'],
     ['founderCount','Founders count'],['drawPerFounder','Weekly draw per founder'],
-    ['domLeadPct','Dominance lead %'],['founderBody','Founders table body'],['invBody','Investors table body'],
+    ['applyDraws','Apply draws toggle'],['domLeadPct','Dominance lead %'],['founderBody','Founders table body'],['invBody','Investors table body'],
     ['auditBody','Audit panel'],['kpis','KPI bar'],['allocBody','Results body'],
     ['feeBody','Fee breakdown body'],['entryBody','Entry fee body'],['feeClassBody','Fee by Class body'],
     ['consistencyBox','Consistency box'],['btnRecalc','Recalculate button'],
@@ -810,10 +814,10 @@ function renderDiagnostics(){
   });
 }
 
-/* ===== Set Wallet = Computed ===== */
+/* ---------- wallet = computed ---------- */
 function setPoolToComputed(){recalc();const txt=$('tEnd').textContent.replace(/[$,]/g,'');const v=parseFloat(txt)||0;$('walletSize').value=v.toFixed(2)}
 
-/* ===== History ===== */
+/* ---------- history ---------- */
 const LS_HIST='ff_hist_v2m';
 function loadHistory(){try{return JSON.parse(localStorage.getItem(LS_HIST)||'[]')}catch(e){return []}}
 function saveHistory(arr){try{localStorage.setItem(LS_HIST,JSON.stringify(arr))}catch(e){}}
@@ -824,7 +828,8 @@ function saveSnapshot(out){
       moonbagUnreal:parseNum($('moonbagUnreal').value),includeUnreal:$('includeUnreal').value,
       moonbagFounderPct:parseNum($('moonbagFounderPct').value),mgmtFeePct:parseNum($('mgmtFeePct').value),
       entryFeePct:parseNum($('entryFeePct').value),feeReducesInvestor:$('feeReducesInvestor').value,
-      founderCount:parseNum($('founderCount').value),drawPerFounder:parseNum($('drawPerFounder').value),domLeadPct:parseNum($('domLeadPct').value)},
+      founderCount:parseNum($('founderCount').value),drawPerFounder:parseNum($('drawPerFounder').value),
+      applyDraws:$('applyDraws').value,domLeadPct:parseNum($('domLeadPct').value)},
     results:{
       founders:{end:out.endF,net:out.netF,base:out.baseF,pgp:out.pgpF},
       investors: out.invSummary.map(r=>({name:r.name,end:r.end,net:r.net,base:r.base,pgp:r.pgp})),
@@ -837,10 +842,7 @@ function renderHistory(){
   if(arr.length===0){ list.innerHTML='<i>No snapshots saved yet.</i>'; return; }
   arr.forEach((s,i)=>{
     list.insertAdjacentHTML('beforeend',`<div class="panel" style="padding:10px;margin:8px 0">
-      <div class="flex">
-        <b>${new Date(s.ts).toLocaleString()}</b>
-        <span class="small">Window: ${s.results.start} → ${s.results.end}</span>
-        <span class="small">End pool: ${money(s.results.totals.end)}</span>
+      <div><b>${new Date(s.ts).toLocaleString()}</b> · Window: ${s.results.start} → ${s.results.end} · End pool: ${money(s.results.totals.end)}
         <button class="btn" onclick="loadSnapshot(${i})">Load</button>
         <button class="btn" onclick="deleteSnapshot(${i})">Delete</button>
       </div></div>`);
@@ -856,6 +858,7 @@ function loadSnapshot(i){
   $('mgmtFeePct').value=s.inputs.mgmtFeePct; $('entryFeePct').value=s.inputs.entryFeePct;
   $('feeReducesInvestor').value=s.inputs.feeReducesInvestor;
   $('founderCount').value=s.inputs.founderCount; $('drawPerFounder').value=s.inputs.drawPerFounder;
+  $('applyDraws').value=s.inputs.applyDraws || 'no';
   $('domLeadPct').value=s.inputs.domLeadPct;
   recalc();
 }
@@ -864,7 +867,7 @@ function exportHistory(){const data=JSON.stringify(loadHistory(),null,2); const 
 $('histFile').addEventListener('change',(e)=>{const f=e.target.files[0]; if(!f)return; const rd=new FileReader(); rd.onload=()=>{try{const arr=JSON.parse(rd.result); saveHistory(arr); renderHistory();}catch(err){alert('Invalid JSON');}}; rd.readAsText(f);});
 function clearHistory(){if(!confirm('Clear all snapshots?'))return; saveHistory([]); renderHistory()}
 
-/* ===== Charts ===== */
+/* ---------- charts ---------- */
 function seriesColors(names){const base=['#48b0f7','#f7a048','#9ad84b','#c17bff','#ff7b9c','#5ad1c9','#e2ff6f','#fcd34d','#60a5fa','#f472b6']; const map={}; names.forEach((n,i)=>map[n]=base[i%base.length]); return map;}
 function drawAxes(ctx,W,H,P,minV,maxV,labels,fmt){
   ctx.clearRect(0,0,W,H); ctx.strokeStyle='#2b3b55'; ctx.lineWidth=1; const ticks=5; const step=(maxV-minV)/ticks; ctx.font='12px system-ui'; ctx.fillStyle='#9aa4b2';
@@ -926,15 +929,15 @@ function drawChart(){
   }
 }
 
-/* ===== Wire buttons ===== */
+/* ---------- wire buttons ---------- */
 $('btnReseed').addEventListener('click',()=>{seedInvestors(); recalc();});
 $('btnRecalcTop').addEventListener('click',()=>{recalc();});
 $('btnSaveSnap').addEventListener('click',()=>{const out=compute(false); saveSnapshot(out); renderHistory();});
 
-/* ===== Keyboard shortcuts ===== */
+/* ---------- keyboard ---------- */
 document.addEventListener('keydown',(e)=>{if(e.key==='Enter'&&!e.ctrlKey&&!e.metaKey){e.preventDefault();resetSelection();} else if(e.key==='Escape'){resetSelection();} else if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();recalc();}});
 
-/* ===== Auto-init ===== */
+/* ---------- auto-init ---------- */
 function renderHistoryOnTab(){if(document.querySelector('.tab.active')?.dataset.tab==='history') renderHistory();}
 function autoInit(){
   try{ $('winEnd').value=$('winEnd').value||todayISO(); seedInvestors(); $('seedMsg').textContent='Data seeded ✓'; setView('week'); recalc();
